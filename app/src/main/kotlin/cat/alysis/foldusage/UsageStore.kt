@@ -38,6 +38,11 @@ class UsageStore(context: Context) {
         get() = prefs.getStringSet(KEY_HIDDEN, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_HIDDEN, value.toSet()).apply()
 
+    /** Provider the Headroom and full-screen chart views show ("anthropic" / "openai"); the last choice sticks. */
+    var selectedProvider: String
+        get() = prefs.getString(KEY_PROVIDER, null)?.takeIf { it in DisplayState.PROVIDERS } ?: DisplayState.PROVIDERS.first()
+        set(value) = prefs.edit().putString(KEY_PROVIDER, value).apply()
+
     /** When the last fetch attempt finished, success or not; 0 if never. */
     val lastAttemptAtMs: Long
         get() = prefs.getLong(KEY_ATTEMPT_AT, 0L)
@@ -92,32 +97,35 @@ class UsageStore(context: Context) {
         prefs.edit().putString(KEY_HISTORY, JSONArray(merged.map { it.toJson() }).toString()).apply()
     }
 
-    /** Raw body of the last `/usage/weekly` 200 that parsed; null if never. */
-    val weeklyBody: String?
-        get() = prefs.getString(KEY_WEEKLY_BODY, null)
+    // The weekly view per provider: Anthropic keeps the original keys ("weekly_body"),
+    // others get a suffix ("weekly_body_openai"), so 0.4.x data carries over.
+    private fun key(base: String, provider: String) = if (provider == "anthropic") base else "${base}_$provider"
 
-    val weeklySuccessAtMs: Long
-        get() = prefs.getLong(KEY_WEEKLY_SUCCESS_AT, 0L)
+    /** Raw body of the last `/usage/weekly[/provider]` 200 that parsed; null if never. */
+    fun weeklyBody(provider: String = "anthropic"): String? = prefs.getString(key(KEY_WEEKLY_BODY, provider), null)
 
-    /** Non-null iff the MOST RECENT weekly fetch failed. */
-    val weeklyError: String?
-        get() = prefs.getString(KEY_WEEKLY_ERROR, null)
+    fun weeklySuccessAtMs(provider: String = "anthropic"): Long = prefs.getLong(key(KEY_WEEKLY_SUCCESS_AT, provider), 0L)
 
-    fun saveWeeklySuccess(body: String, parsed: WeeklyUsage, atMs: Long) {
+    /** Non-null iff the MOST RECENT weekly fetch for [provider] failed. */
+    fun weeklyError(provider: String = "anthropic"): String? = prefs.getString(key(KEY_WEEKLY_ERROR, provider), null)
+
+    fun saveWeeklySuccess(provider: String, body: String, parsed: WeeklyUsage, atMs: Long) {
+        val history = key(KEY_WEEKLY_HISTORY, provider)
         prefs.edit()
-            .putString(KEY_WEEKLY_BODY, body)
-            .putLong(KEY_WEEKLY_SUCCESS_AT, atMs)
-            .remove(KEY_WEEKLY_ERROR)
-            .putString(KEY_WEEKLY_HISTORY, WeeklyHistory.merge(prefs.getString(KEY_WEEKLY_HISTORY, null), parsed))
+            .putString(key(KEY_WEEKLY_BODY, provider), body)
+            .putLong(key(KEY_WEEKLY_SUCCESS_AT, provider), atMs)
+            .remove(key(KEY_WEEKLY_ERROR, provider))
+            .putString(history, WeeklyHistory.merge(prefs.getString(history, null), parsed))
             .apply()
     }
 
-    fun saveWeeklyError(message: String) {
-        prefs.edit().putString(KEY_WEEKLY_ERROR, message).apply()
+    fun saveWeeklyError(provider: String, message: String) {
+        prefs.edit().putString(key(KEY_WEEKLY_ERROR, provider), message).apply()
     }
 
     /** Per-window totals seen on this phone, newest first; survives the bridge losing its history. */
-    fun weeklyHistory(): List<WeeklyHistory.Entry> = WeeklyHistory.parse(prefs.getString(KEY_WEEKLY_HISTORY, null))
+    fun weeklyHistory(provider: String = "anthropic"): List<WeeklyHistory.Entry> =
+        WeeklyHistory.parse(prefs.getString(key(KEY_WEEKLY_HISTORY, provider), null))
 
     private companion object {
         const val KEY_URL = "base_url"
@@ -128,6 +136,7 @@ class UsageStore(context: Context) {
         const val KEY_HISTORY = "capacity_history"
         const val KEY_ATTEMPT_AT = "last_attempt_at"
         const val KEY_REFRESH_MIN = "refresh_minutes"
+        const val KEY_PROVIDER = "selected_provider"
         const val KEY_HIDDEN = "hidden"
         const val KEY_WEEKLY_BODY = "weekly_body"
         const val KEY_WEEKLY_SUCCESS_AT = "weekly_success_at"

@@ -120,6 +120,14 @@ cover screen) get one scrolling column.
   Data: `/usage/weekly` on the same bridge (see Server pieces). An older
   bridge answers 404 there; the weekly widget then says so and the original
   widget is unaffected.
+- **Provider toggle (0.5.0)**: the capacity view and the full-screen week
+  graph carry two logo buttons, Anthropic and OpenAI. The picked one sets
+  what both views show: that provider's 5 hour and weekly windows (% used and
+  left, reset date and time with a countdown), its plan and extra-usage
+  credits, its capacity history, and its week graph (curve against even
+  pace, per-day bars). The choice is stored and survives restarts. The Codex
+  graph has no usage-type split: its bars are the measured daily delta.
+  Data: `/usage/weekly/openai`; widgets are unchanged.
 
 ## Server pieces
 
@@ -134,6 +142,10 @@ cover screen) get one scrolling column.
   Workers left = remaining % / per-worker % from `worker-costs.json`, which
   `calibrate.py` rewrites every Tuesday (`sub-usage-weekly-calibrate.timer`)
   from the median cost of completed task subagents over 14 days.
+- `/usage/weekly/openai`: the same window, curve and day shape for Codex,
+  built from the `openai_7d_*` columns of the 30-minute snapshot log and the
+  bridge's own `weekly-points-openai.jsonl`. `/usage` also carries each
+  provider's `plan` and `credits`.
 - `~/.config/systemd/user/sub-usage-bridge.service` — enabled, running.
 - Tailnet exposure (idempotent, survives reboots as tailscaled state):
   `sudo tailscale serve --bg --https=8377 http://127.0.0.1:8378`

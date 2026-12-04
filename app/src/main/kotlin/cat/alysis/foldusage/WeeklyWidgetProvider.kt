@@ -92,10 +92,10 @@ object WeeklyWidgetRenderer {
         val store = UsageStore(context)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val parsed = store.weeklyBody?.let { runCatching { parseWeekly(it) }.getOrNull() }
+        val parsed = store.weeklyBody()?.let { runCatching { parseWeekly(it) }.getOrNull() }
         val view = WeeklyDisplay.build(
             nowMs = now, zone = zone, configured = store.isConfigured, parsed = parsed,
-            lastSuccessAtMs = store.weeklySuccessAtMs, lastError = store.weeklyError,
+            lastSuccessAtMs = store.weeklySuccessAtMs(), lastError = store.weeklyError(),
             staleAfterMs = Refresh.staleAfterMs(store.refreshMinutes),
         )
         val v = RemoteViews(context.packageName, R.layout.widget_weekly)

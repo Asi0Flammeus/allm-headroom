@@ -12,7 +12,27 @@ data class UsageWindow(
     val resetsAt: String?, // ISO-8601 with offset, e.g. 2026-08-25T06:59:59+00:00
 )
 
-data class ProviderUsage(val ok: Boolean, val windows: List<UsageWindow>)
+/**
+ * Extra-usage credits as the bridge serves them (`providers.*.credits`, bridge 2026-12-04+).
+ * OpenAI fills [hasCredits]/[unlimited]/[balance]; Anthropic [enabled]/[usedAmount]/[monthlyLimit].
+ */
+data class Credits(
+    val available: Boolean,
+    val hasCredits: Boolean? = null,
+    val unlimited: Boolean? = null,
+    val balance: Double? = null,
+    val enabled: Boolean? = null,
+    val usedAmount: Double? = null,
+    val monthlyLimit: Double? = null,
+    val currency: String? = null,
+)
+
+data class ProviderUsage(
+    val ok: Boolean,
+    val windows: List<UsageWindow>,
+    val plan: String? = null,
+    val credits: Credits? = null,
+)
 
 /** Normalized bridge response. `stale`/`fetchError` are the SERVER's freshness verdict. */
 data class UsageResponse(
@@ -25,6 +45,12 @@ data class UsageResponse(
 
 private fun JSONObject.intOrNull(key: String): Int? =
     if (isNull(key)) null else optInt(key)
+
+private fun JSONObject.boolOrNull(key: String): Boolean? =
+    if (!has(key) || isNull(key)) null else optBoolean(key)
+
+private fun JSONObject.doubleOrNull(key: String): Double? =
+    if (!has(key) || isNull(key)) null else optDouble(key).takeIf { !it.isNaN() }
 
 private fun JSONObject.strOrNull(key: String): String? =
     if (isNull(key)) null else optString(key)
@@ -53,7 +79,20 @@ fun parseUsage(body: String): UsageResponse {
                 )
             }
         }
-        providers[name] = ProviderUsage(ok = p.optBoolean("ok", false), windows = windows)
+        val c = p.optJSONObject("credits")
+        val credits = c?.let {
+            Credits(
+                available = it.optBoolean("available", false),
+                hasCredits = it.boolOrNull("has_credits"),
+                unlimited = it.boolOrNull("unlimited"),
+                balance = it.doubleOrNull("balance"),
+                enabled = it.boolOrNull("is_enabled"),
+                usedAmount = it.doubleOrNull("used_amount"),
+                monthlyLimit = it.doubleOrNull("monthly_limit_amount"),
+                currency = it.strOrNull("currency"),
+            )
+        }
+        providers[name] = ProviderUsage(ok = p.optBoolean("ok", false), windows = windows, plan = p.strOrNull("plan"), credits = credits)
     }
     return UsageResponse(
         fetchedAt = o.strOrNull("fetched_at"),

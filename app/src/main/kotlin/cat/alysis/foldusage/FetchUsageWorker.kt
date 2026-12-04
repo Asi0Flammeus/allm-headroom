@@ -25,24 +25,25 @@ class FetchUsageWorker(context: Context, params: WorkerParameters) : Worker(cont
         val store = UsageStore(applicationContext)
         if (store.isConfigured) {
             fetchInto(store)
-            fetchWeeklyInto(store)
+            fetchWeeklyInto(store, "anthropic", "/usage/weekly")
+            fetchWeeklyInto(store, "openai", "/usage/weekly/openai")
         }
         WidgetRenderer.updateAll(applicationContext)
         WeeklyWidgetRenderer.updateAll(applicationContext)
         return Result.success()
     }
 
-    /** The weekly view is its own request so an older bridge (404 there) never breaks the main widget. */
-    private fun fetchWeeklyInto(store: UsageStore) {
+    /** The weekly views are their own requests so an older bridge (404 there) never breaks the main widget. */
+    private fun fetchWeeklyInto(store: UsageStore, provider: String, path: String) {
         try {
-            val resp = Http.get("${store.baseUrl}/usage/weekly", store.token)
+            val resp = Http.get("${store.baseUrl}$path", store.token)
             when (resp.code) {
-                200 -> store.saveWeeklySuccess(resp.body, parseWeekly(resp.body), System.currentTimeMillis())
-                404 -> store.saveWeeklyError("bridge has no weekly view yet")
-                else -> store.saveWeeklyError(Http.describeStatus(resp.code, resp.body))
+                200 -> store.saveWeeklySuccess(provider, resp.body, parseWeekly(resp.body), System.currentTimeMillis())
+                404 -> store.saveWeeklyError(provider, "bridge has no weekly view yet")
+                else -> store.saveWeeklyError(provider, Http.describeStatus(resp.code, resp.body))
             }
         } catch (e: Exception) {
-            store.saveWeeklyError(Http.describeFailure(e))
+            store.saveWeeklyError(provider, Http.describeFailure(e))
         }
     }
 

@@ -31,7 +31,9 @@ class WeeklyChartActivity : Activity() {
 
     private lateinit var store: UsageStore
     private lateinit var chart: WeeklyChartView
+    private lateinit var heading: TextView
     private lateinit var used: TextView
+    private lateinit var windows: TextView
     private lateinit var pace: TextView
     private lateinit var reset: TextView
     private lateinit var detail: TextView
@@ -57,9 +59,12 @@ class WeeklyChartActivity : Activity() {
             setPadding(dp(20), dp(12), dp(20), dp(16))
         }
         root.addView(page, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        page.addView(ProviderView.toggle(this, store, dark = true) { bind() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(text("Claude this week", 22f, INK, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        heading = text("", 22f, INK, bold = true)
+        head.addView(heading, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         used = text("", 22f, INK, bold = true)
         head.addView(used)
         val close = text("\u2715  Close", 15f, INK, bold = true).apply {
@@ -80,6 +85,8 @@ class WeeklyChartActivity : Activity() {
         reset = text("", 15f, MUTED)
         sub.addView(reset)
         page.addView(sub)
+        windows = text("", 14f, MUTED).apply { setPadding(0, 0, 0, dp(8)) }
+        page.addView(windows)
 
         chart = WeeklyChartView(this) { bindDetail() }
         page.addView(chart, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -115,18 +122,26 @@ class WeeklyChartActivity : Activity() {
 
     private fun bind() {
         val now = System.currentTimeMillis()
-        val parsed = store.weeklyBody?.let { runCatching { parseWeekly(it) }.getOrNull() }
+        val provider = store.selectedProvider
+        val claude = provider == "anthropic"
+        heading.text = "${ProviderView.name(provider)} this week"
+        val parsed = store.weeklyBody(provider)?.let { runCatching { parseWeekly(it) }.getOrNull() }
         val view = WeeklyDisplay.build(
             nowMs = now, zone = zone, configured = store.isConfigured, parsed = parsed,
-            lastSuccessAtMs = store.weeklySuccessAtMs, lastError = store.weeklyError,
+            lastSuccessAtMs = store.weeklySuccessAtMs(provider), lastError = store.weeklyError(provider),
             staleAfterMs = Refresh.staleAfterMs(store.refreshMinutes),
         )
+        val usage = store.lastBody?.let { runCatching { parseUsage(it) }.getOrNull() }
+        windows.text = (ProviderView.windowLines(usage, provider, now, zone) +
+            listOfNotNull(ProviderView.creditsLine(usage, provider))).joinToString("\n")
         used.text = view.usedText
         pace.text = view.paceText
         pace.setTextColor(when (view.overPace) { true -> BAD; false -> OK; null -> MUTED })
         reset.text = view.resetText
         legend.text = legendText(view)
+        legend.visibility = if (parsed?.types.isNullOrEmpty()) View.GONE else View.VISIBLE
         workers.text = WeeklyWidgetRenderer.workers(view)
+        workers.visibility = if (claude) View.VISIBLE else View.GONE
         val estimated = parsed?.workers?.filterValues { it.estimate }?.keys.orEmpty()
         note.text = if (estimated.isEmpty()) "" else
             "~ estimate: fewer than 5 workers measured (${estimated.joinToString(", ") { it.replaceFirstChar(Char::uppercase) }})"
@@ -140,7 +155,7 @@ class WeeklyChartActivity : Activity() {
         val u = chart.usage
         val i = chart.selected
         if (u == null) {
-            detail.text = "No weekly data yet: the widget fills it on its next refresh."
+            detail.text = "No weekly data yet: the next refresh fills it."
             return
         }
         if (i == null || i !in u.days.indices) {
@@ -162,7 +177,7 @@ class WeeklyChartActivity : Activity() {
         val total = WeeklyDisplay.weekTotalAtDayEnd(u, i, chart.nowMs)
         sb.append(if (d.state == "partial") "  (today so far), week total now " else "  ·  week total at day end ")
         sb.append("${WeeklyDisplay.fmt1(total)}%\n")
-        val order = u.types.map { it.id to it.label } + ("unattributed" to "Unattributed")
+        val order = u.types.map { it.id to it.label } + ("unattributed" to if (u.types.isEmpty()) "Used" else "Unattributed")
         var first = true
         for ((id, label) in order) {
             val v = d.byType[id] ?: 0.0
