@@ -29,10 +29,10 @@ object ProviderView {
 
     /**
      * One line per window of [provider]: "5h: 12% used, 88% left · resets Fri 4 Dec 20:57 (in 4h55)".
-     * A window without data says so and keeps its label.
+     * A window without data says so and keeps its label. [only] keeps just those window ids.
      */
-    fun windowLines(usage: UsageResponse?, provider: String, nowMs: Long, zone: ZoneId): List<String> {
-        val windows = usage?.providers?.get(provider)?.windows.orEmpty()
+    fun windowLines(usage: UsageResponse?, provider: String, nowMs: Long, zone: ZoneId, only: Set<String>? = null): List<String> {
+        val windows = usage?.providers?.get(provider)?.windows.orEmpty().filter { only == null || it.id in only }
         if (windows.isEmpty()) return listOf("No ${name(provider)} data yet")
         return windows.map { w ->
             val label = when (w.id) { "5h" -> "5 hours"; "weekly" -> "Week"; else -> w.label.ifBlank { w.id } }
@@ -93,6 +93,7 @@ object ProviderView {
                     if (store.selectedProvider != p) {
                         store.selectedProvider = p
                         paint()
+                        WidgetToggle.renderAll(activity)
                         onPick()
                     }
                 }

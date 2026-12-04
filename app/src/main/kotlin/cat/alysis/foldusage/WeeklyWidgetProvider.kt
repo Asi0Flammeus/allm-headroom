@@ -14,10 +14,12 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.graphics.Typeface
+import android.view.View
 import android.widget.RemoteViews
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
-/** The larger Anthropic-only weekly widget. Shares the fetch worker and pairing with [UsageWidgetProvider]. */
+/** The larger weekly widget, Claude or Codex per the logo toggle. Shares the fetch worker and pairing with [UsageWidgetProvider]. */
 class WeeklyWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -59,8 +61,8 @@ object WeeklyWidgetRenderer {
     private const val DEFAULT_W_DP = 560
     private const val DEFAULT_H_DP = 390
 
-    /** Height taken by everything but the chart: padding, two header lines, legend, divider, footer. */
-    private const val CHROME_H_DP = 122
+    /** Height taken by everything but the chart: padding, header with logos, two text lines, legend, divider, footer. */
+    private const val CHROME_H_DP = 144
 
     /** Keeps the RemoteViews bitmap well under the launcher's memory cap. */
     private const val MAX_CHART_PX = 1_200_000
@@ -90,21 +92,29 @@ object WeeklyWidgetRenderer {
 
     fun build(context: Context, wDp: Int, hDp: Int): RemoteViews {
         val store = UsageStore(context)
+        val provider = store.selectedProvider
+        val claude = provider == "anthropic"
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val parsed = store.weeklyBody()?.let { runCatching { parseWeekly(it) }.getOrNull() }
+        val parsed = store.weeklyBody(provider)?.let { runCatching { parseWeekly(it) }.getOrNull() }
         val view = WeeklyDisplay.build(
             nowMs = now, zone = zone, configured = store.isConfigured, parsed = parsed,
-            lastSuccessAtMs = store.weeklySuccessAtMs(), lastError = store.weeklyError(),
+            lastSuccessAtMs = store.weeklySuccessAtMs(provider), lastError = store.weeklyError(provider),
             staleAfterMs = Refresh.staleAfterMs(store.refreshMinutes),
         )
+        val usage = store.lastBody?.let { runCatching { parseUsage(it) }.getOrNull() }
         val v = RemoteViews(context.packageName, R.layout.widget_weekly)
-        v.setTextViewText(R.id.weekly_used, view.usedText)
+        WidgetToggle.bind(context, v, provider)
+        v.setTextViewText(R.id.weekly_title, "${ProviderView.name(provider)} this week")
+        v.setTextViewText(R.id.weekly_used, parsed?.let { "${view.usedText}, ${100 - it.usedPercent.roundToInt()}% left" } ?: view.usedText)
         v.setTextViewText(R.id.weekly_pace, view.paceText)
         v.setTextColor(R.id.weekly_pace, when (view.overPace) { true -> BAD; false -> OK; null -> MUTED })
         v.setTextViewText(R.id.weekly_reset, view.resetText)
+        v.setTextViewText(R.id.weekly_5h, ProviderView.windowLines(usage, provider, now, zone, only = setOf("5h")).first())
+        // Codex has no usage-type split and no worker calibration: those lines stay Claude-only.
         v.setTextViewText(R.id.weekly_legend, legend(view))
-        v.setTextViewText(R.id.weekly_workers, workers(view))
+        v.setViewVisibility(R.id.weekly_legend, if (view.legend.isEmpty()) View.GONE else View.VISIBLE)
+        v.setTextViewText(R.id.weekly_workers, if (claude) workers(view) else "")
         v.setTextViewText(R.id.weekly_status, view.statusLine)
         v.setTextColor(R.id.weekly_status_dot, when (view.freshness) {
             Freshness.FRESH -> OK

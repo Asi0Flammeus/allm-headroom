@@ -6,8 +6,10 @@
     <string name="gear">\u2699</string>
     <string name="status_placeholder">loading\u2026</string>
 
-    <string name="weekly_widget_label">Claude week</string>
+    <string name="weekly_widget_label">AI week</string>
     <string name="weekly_title">Claude this week</string>
+    <string name="show_claude">Show Claude</string>
+    <string name="show_codex">Show Codex</string>
     <string name="weekly_chart_desc">Weekly quota: daily usage bars on a 0 to 25 percent left axis, split by usage type; cumulative week total against an even pace on a 0 to 100 percent right axis</string>
     <string name="btn_pin_weekly">Add weekly widget</string>
 

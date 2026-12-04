@@ -37,6 +37,7 @@ class UsageWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH -> FetchUsageWorker.refreshNow(context)
+            WidgetToggle.ACTION_SELECT -> WidgetToggle.onSelect(context, intent)
             // The expected pace is clock-derived, not network-derived. Repaint it
             // independently so the marker progresses between relay fetches.
             ACTION_PACE_TICK -> {

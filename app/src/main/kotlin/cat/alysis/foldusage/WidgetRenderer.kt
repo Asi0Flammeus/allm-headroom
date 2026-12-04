@@ -6,6 +6,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
 import java.time.ZoneId
@@ -31,6 +37,7 @@ object WidgetRenderer {
 
     fun build(context: Context): RemoteViews {
         val store = UsageStore(context)
+        val selected = store.selectedProvider
         val parsed = store.lastBody?.let {
             try {
                 parseUsage(it)
@@ -46,14 +53,14 @@ object WidgetRenderer {
             lastSuccessAtMs = store.lastSuccessAtMs,
             lastError = store.lastError,
             staleAfterMs = Refresh.staleAfterMs(store.refreshMinutes),
-            hidden = store.hidden,
+            // The picked provider always shows, even if settings hid it before the toggle existed.
+            hidden = store.hidden - selected,
         )
 
         val root = RemoteViews(context.packageName, R.layout.widget_usage)
+        WidgetToggle.bind(context, root, selected)
         root.removeAllViews(R.id.rows)
-        for (group in model.rows.groupConsecutiveBy { it.provider }) {
-            root.addView(R.id.rows, buildGroup(context, group))
-        }
+        for (row in model.rows.filter { it.provider == selected }) root.addView(R.id.rows, buildRowLine(context, row))
 
         val dotColor = when (model.freshness) {
             Freshness.FRESH -> FRESH_COLOR
@@ -92,20 +99,6 @@ object WidgetRenderer {
     /** Five stops make urgency deepen continuously below the 30% protect-capacity trigger. */
     private val ALL_BARS = intArrayOf(R.id.row_bar_ok, R.id.row_bar_warn, R.id.row_bar_orange, R.id.row_bar_low, R.id.row_bar_critical)
 
-    /** One provider's block: the mark centered next to its stacked rows. */
-    private fun buildGroup(context: Context, rows: List<Row>): RemoteViews {
-        val group = RemoteViews(context.packageName, R.layout.widget_provider_group)
-        val (markRes, markDesc) = when (rows.first().provider) {
-            "anthropic" -> R.drawable.ic_mark_anthropic to "Anthropic"
-            "openai" -> R.drawable.ic_mark_openai to "OpenAI"
-            else -> R.drawable.ic_mark_anthropic to ""
-        }
-        group.setImageViewResource(R.id.group_mark, markRes)
-        group.setContentDescription(R.id.group_mark, markDesc)
-        for (row in rows) group.addView(R.id.group_rows, buildRowLine(context, row))
-        return group
-    }
-
     private fun buildRowLine(context: Context, row: Row): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_row_line)
         v.setTextViewText(R.id.row_window, row.window)
@@ -115,8 +108,8 @@ object WidgetRenderer {
             val active = barId(pct)
             for (id in ALL_BARS) v.setViewVisibility(id, if (id == active) View.VISIBLE else View.GONE)
             v.setProgressBar(active, 100, pct, false)
-            v.setTextViewText(R.id.row_percent, "$pct%")
-            v.setTextColor(R.id.row_percent, percentColor(pct))
+            v.setTextViewText(R.id.row_percent, percentText(pct))
+            v.setTextColor(R.id.row_percent, NEUTRAL_COLOR)
             setPaceMarker(v, row.pacePercent)
         } else {
             // Explicit no-data row: window identity stays visible, bar disappears.
@@ -154,6 +147,17 @@ object WidgetRenderer {
         else -> R.id.row_bar_critical
     }
 
+    /** "12% used · 88% left": spend in muted ink, headroom bold in its band color. */
+    private fun percentText(remaining: Int): CharSequence {
+        val sb = SpannableStringBuilder("${100 - remaining}% used \u00b7 ")
+        sb.setSpan(RelativeSizeSpan(0.85f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val s = sb.length
+        sb.append("$remaining% left")
+        sb.setSpan(ForegroundColorSpan(percentColor(remaining)), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(StyleSpan(Typeface.BOLD), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return sb
+    }
+
     private fun percentColor(remaining: Int): Int = when {
         remaining > 30 -> Color.WHITE
         remaining > 20 -> STALE_COLOR
@@ -161,18 +165,4 @@ object WidgetRenderer {
         remaining > 5 -> ERROR_COLOR
         else -> 0xFFDC2626.toInt()
     }
-}
-
-/** Splits a list into runs of consecutive elements sharing the same key, in order. */
-private fun <T, K> List<T>.groupConsecutiveBy(key: (T) -> K): List<List<T>> {
-    val groups = mutableListOf<MutableList<T>>()
-    for (item in this) {
-        val lastGroup = groups.lastOrNull()
-        if (lastGroup != null && key(lastGroup.first()) == key(item)) {
-            lastGroup.add(item)
-        } else {
-            groups.add(mutableListOf(item))
-        }
-    }
-    return groups
 }

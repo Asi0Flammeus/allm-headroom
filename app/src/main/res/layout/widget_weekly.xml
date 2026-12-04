@@ -14,7 +14,34 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:baselineAligned="true">
+        android:gravity="center_vertical"
+        android:baselineAligned="false">
+
+        <ImageView
+            android:id="@+id/toggle_anthropic"
+            android:layout_width="38dp"
+            android:layout_height="26dp"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mark_anthropic"
+            android:contentDescription="@string/show_claude" />
+
+        <ImageView
+            android:id="@+id/toggle_openai"
+            android:layout_width="38dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="10dp"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mark_openai"
+            android:contentDescription="@string/show_codex" />
 
         <TextView
             android:id="@+id/weekly_title"
@@ -60,6 +87,16 @@
             android:textSize="12sp"
             android:maxLines="1" />
     </LinearLayout>
+
+    <!-- The 5-hour window of the same provider: used, left, reset. -->
+    <TextView
+        android:id="@+id/weekly_5h"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#8E9993"
+        android:textSize="12sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
 
     <ImageView
         android:id="@+id/weekly_chart"

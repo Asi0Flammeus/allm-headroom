@@ -24,8 +24,8 @@ android {
         applicationId = "cat.alysis.foldusage"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.5.0"
+        versionCode = 11
+        versionName = "0.5.1"
 
         // The prefilled bridge URL stays out of the repo: local.properties only.
         val defaultUrl = localProps.getProperty("headroom.defaultUrl", "")

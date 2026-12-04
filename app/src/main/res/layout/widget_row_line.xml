@@ -9,7 +9,7 @@
 
     <TextView
         android:id="@+id/row_window"
-        android:layout_width="60dp"
+        android:layout_width="52dp"
         android:layout_height="wrap_content"
         android:textSize="11sp"
         android:textColor="#9CA3AF"
@@ -87,17 +87,17 @@
 
     <TextView
         android:id="@+id/row_percent"
-        android:layout_width="46dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:paddingStart="8dp"
         android:textSize="13sp"
-        android:textStyle="bold"
         android:textColor="#F3F4F6"
         android:gravity="end"
         android:maxLines="1" />
 
     <TextView
         android:id="@+id/row_reset"
-        android:layout_width="86dp"
+        android:layout_width="78dp"
         android:layout_height="wrap_content"
         android:textSize="11sp"
         android:textColor="#9CA3AF"

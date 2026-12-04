@@ -18,6 +18,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="cat.alysis.foldusage.REFRESH" />
+                <action android:name="cat.alysis.foldusage.SELECT_PROVIDER" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data

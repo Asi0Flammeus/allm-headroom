@@ -127,7 +127,15 @@ cover screen) get one scrolling column.
   credits, its capacity history, and its week graph (curve against even
   pace, per-day bars). The choice is stored and survives restarts. The Codex
   graph has no usage-type split: its bars are the measured daily delta.
-  Data: `/usage/weekly/openai`; widgets are unchanged.
+  Data: `/usage/weekly/openai`.
+- **Widget toggle (0.5.1)**: both home-screen widgets carry the same two
+  logos (stacked left of the rows on the capacity widget, in the header of
+  the week widget). Tapping one switches every widget and the app views to
+  that provider through the shared `selected_provider` pref; tapping
+  elsewhere still opens the app. The capacity widget shows only the picked
+  provider's rows ("12% used · 88% left", reset time); the week widget shows
+  its curve against even pace, % used and left, reset, and the 5 hour line.
+  Legend and workers left stay Claude-only.
 
 ## Server pieces
 
